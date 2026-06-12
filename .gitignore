@@ -1,0 +1,15 @@
+# Python 缓存
+__pycache__/
+*.pyc
+
+# Claude Code 配置
+.claude/
+
+# 大文件（讲义 PPT，250MB 不上传）
+*.pptx
+
+# 上传的用户文件（如有需要可去掉这行）
+# static/uploads/
+
+# 数据库（本地数据，可选是否忽略）
+# travel_system.db

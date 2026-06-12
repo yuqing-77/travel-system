@@ -1,0 +1,450 @@
+/* style.css — 沙河大学城旅游系统样式 */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  display: flex;
+  height: 100vh;
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  overflow: hidden;
+}
+
+/* ======== 左侧面板 ======== */
+#panel {
+  width: 400px;
+  min-width: 400px;
+  height: 100vh;
+  overflow-y: auto;
+  background: #1a1a2e;
+  color: #e0e0e0;
+  padding: 16px;
+  z-index: 1000;
+  box-shadow: 2px 0 12px rgba(0,0,0,0.5);
+}
+
+#panel h2 {
+  font-size: 18px;
+  text-align: center;
+  padding: 8px 0 12px;
+  color: #4fc3f7;
+  border-bottom: 2px solid #333;
+  margin-bottom: 10px;
+}
+
+.section {
+  margin-bottom: 14px;
+  padding: 10px;
+  background: #16213e;
+  border-radius: 8px;
+}
+
+.section h3 {
+  font-size: 13px;
+  color: #4fc3f7;
+  margin-bottom: 8px;
+  border-left: 3px solid #4fc3f7;
+  padding-left: 8px;
+}
+
+.section label {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 4px;
+  color: #aaa;
+}
+
+.section input[type="text"],
+.section input[type="number"],
+.section input[type="password"],
+.section select,
+.section textarea {
+  width: 100%;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  background: #0f3460;
+  color: #e0e0e0;
+  border: 1px solid #333;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.section textarea {
+  resize: vertical;
+}
+
+.section input:focus,
+.section select:focus,
+.section textarea:focus {
+  outline: none;
+  border-color: #4fc3f7;
+}
+
+.section button {
+  width: 100%;
+  padding: 7px 0;
+  background: #4fc3f7;
+  color: #1a1a2e;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: bold;
+  transition: background 0.2s;
+}
+
+.section button:hover {
+  background: #81d4fa;
+}
+
+.btn-group {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-group button {
+  flex: 1;
+}
+
+.btn-group button:last-child {
+  background: #ff9800;
+  color: #fff;
+}
+
+.btn-group button:last-child:hover {
+  background: #ffb74d;
+}
+
+.btn-small {
+  width: auto !important;
+  padding: 4px 12px !important;
+  font-size: 11px !important;
+  background: #f44336 !important;
+  color: #fff !important;
+}
+
+.results {
+  margin-top: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+  font-size: 11px;
+}
+
+.result-item {
+  padding: 5px 6px;
+  border-bottom: 1px solid #222;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.result-item:hover {
+  background: #1a3a5c;
+}
+
+.result-item .name { color: #fff; }
+.result-item .type { color: #81d4fa; font-size: 10px; margin-left: 4px; }
+.result-item .meta { color: #999; font-size: 10px; margin-left: 4px; }
+
+.result-item.highlight {
+  background: #1b4f3f;
+  border-left: 3px solid #4fc3f7;
+}
+
+/* ======== 用户认证 ======== */
+
+.auth-tabs {
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.auth-tab {
+  flex: 1;
+  text-align: center;
+  padding: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #888;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.auth-tab.active {
+  color: #4fc3f7;
+  border-bottom-color: #4fc3f7;
+}
+
+#user-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+}
+
+#user-display {
+  color: #4fc3f7;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.msg {
+  font-size: 11px;
+  margin-top: 4px;
+  min-height: 16px;
+}
+
+.msg.success { color: #4caf50; }
+.msg.error { color: #f44336; }
+
+/* ======== 日记样式 ======== */
+
+.diary-tabs {
+  display: flex;
+  margin-bottom: 8px;
+  gap: 2px;
+}
+
+.diary-tab {
+  flex: 1;
+  text-align: center;
+  padding: 5px 2px;
+  cursor: pointer;
+  font-size: 11px;
+  color: #888;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.diary-tab.active {
+  color: #4fc3f7;
+  border-bottom-color: #4fc3f7;
+}
+
+.diary-list {
+  max-height: 250px;
+}
+
+.diary-card {
+  padding: 8px 6px;
+  border-bottom: 1px solid #222;
+}
+
+.diary-title {
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  margin-bottom: 3px;
+}
+
+.diary-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 10px;
+  color: #999;
+}
+
+.diary-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: #aaa;
+  margin: 8px 0;
+  padding: 8px 0;
+  border-top: 1px solid #333;
+  border-bottom: 1px solid #333;
+}
+
+.diary-content {
+  font-size: 13px;
+  line-height: 1.8;
+  color: #ddd;
+  margin: 12px 0;
+  padding: 10px;
+  background: #0f3460;
+  border-radius: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.diary-ratings {
+  margin: 8px 0;
+  font-size: 11px;
+  color: #aaa;
+}
+
+.diary-ratings h4 {
+  color: #4fc3f7;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.diary-ratings span {
+  margin-right: 8px;
+}
+
+.diary-rate-section {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #333;
+}
+
+.diary-rate-section h4 {
+  color: #4fc3f7;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.diary-rate-section select {
+  width: auto;
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.diary-rate-section button {
+  width: auto;
+  display: inline-block;
+  padding: 4px 16px;
+}
+
+.btn-delete {
+  display: inline-block;
+  padding: 2px 10px;
+  background: #f44336;
+  color: #fff;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 10px;
+  margin-top: 4px;
+}
+
+.btn-delete:hover {
+  background: #d32f2f;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #aaa;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
+/* ======== 美食样式 ======== */
+
+.food-item {
+  padding: 6px;
+}
+
+.food-detail {
+  font-size: 10px;
+  color: #777;
+  margin-top: 2px;
+}
+
+/* ======== 室内导航 ======== */
+
+.indoor-instructions {
+  margin-top: 8px;
+  padding: 8px;
+  background: #0f3460;
+  border-radius: 6px;
+}
+
+.indoor-instructions div {
+  padding: 4px 0;
+  font-size: 12px;
+  border-bottom: 1px solid #1a3a5c;
+}
+
+.indoor-instructions div:last-child {
+  border-bottom: none;
+}
+
+/* ======== 模态框 ======== */
+
+.modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.7);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-content {
+  background: #1a1a2e;
+  border-radius: 12px;
+  padding: 24px;
+  width: 90%;
+  max-width: 700px;
+  max-height: 85vh;
+  overflow-y: auto;
+  position: relative;
+  border: 1px solid #333;
+}
+
+.modal-content h2 {
+  color: #4fc3f7;
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+
+.modal-close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  font-size: 24px;
+  color: #888;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.modal-close:hover {
+  color: #f44336;
+}
+
+/* ======== 地图 ======== */
+#map {
+  flex: 1;
+  height: 100vh;
+}
+
+/* Leaflet 弹出层样式 */
+.leaflet-popup-content {
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: 12px;
+}
+
+/* 滚动条 */
+#panel::-webkit-scrollbar,
+.results::-webkit-scrollbar,
+.modal-content::-webkit-scrollbar,
+.diary-content::-webkit-scrollbar {
+  width: 6px;
+}
+#panel::-webkit-scrollbar-track,
+.results::-webkit-scrollbar-track,
+.modal-content::-webkit-scrollbar-track,
+.diary-content::-webkit-scrollbar-track {
+  background: #16213e;
+}
+#panel::-webkit-scrollbar-thumb,
+.results::-webkit-scrollbar-thumb,
+.modal-content::-webkit-scrollbar-thumb,
+.diary-content::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: 3px;
+}
