@@ -27,6 +27,7 @@ from search_recommend import (
     top_n_recommend,
     nearby_search,
     fuzzy_search,
+    levenshtein_distance,
 )
 from huffman_compression import (
     huffman_encode,
@@ -88,6 +89,7 @@ class TimeRouteRequest(BaseModel):
 
 class MultiPointRequest(BaseModel):
     start_id: int
+    end_id: Optional[int] = None
     targets: list[int]
 
 
@@ -149,22 +151,52 @@ def health():
     }
 
 
-def _fuzzy_match(name, keyword):
+def _fuzzy_score(name, keyword):
     """
-    模糊匹配：支持子串匹配 + 缩写匹配。
-    "北邮" 能匹配 "北京邮电大学"（每个字按顺序出现）
+    四级模糊匹配，返回匹配分数（0 表示不匹配）：
+    - 精确子串匹配 → 100
+    - 缩写匹配（每个字按顺序出现）→ 80
+    - 首字相同 + 关键字作为容错子序列出现在名称中 → 65
+    - Levenshtein 整体编辑距离容错 → 40 - dist * 10
+    - 不匹配 → 0
     """
+    # 1. 精确子串匹配
     if keyword in name:
-        return True
-    # 缩写匹配：关键字每个字在名称中按顺序出现
+        return 100
+
+    # 2. 缩写匹配（精确子序列）：关键字每个字在名称中按顺序出现
     if len(keyword) >= 2:
         idx = 0
         for ch in name:
             if idx < len(keyword) and ch == keyword[idx]:
                 idx += 1
         if idx == len(keyword):
-            return True
-    return False
+            return 80
+
+    # 3. 首字相同 + 容错子序列匹配：
+    #    关键字中的字在名称中按顺序出现，允许部分字不匹配。
+    #    例："北油" vs "北邮沙河校区站" → "北"匹配，"油"跳过 → 1/2=0.5 → 通过
+    #    例："北油" vs "北京邮电大学" → "北"匹配，"油"跳过 → 1/2=0.5 → 通过
+    #    例："超市" vs "北京邮电大学" → 首字"超"≠"北" → 不进入此分支
+    if len(keyword) >= 2 and keyword[0] == name[0]:
+        matched = 0
+        ki = 0
+        for ch in name:
+            if ki < len(keyword) and ch == keyword[ki]:
+                matched += 1
+                ki += 1
+        # 短关键词阈值更宽松：2字≥50%，3字≥55%，4字以上≥60%
+        min_ratio = 0.5 if len(keyword) <= 2 else (0.55 if len(keyword) <= 3 else 0.6)
+        if matched / len(keyword) >= min_ratio:
+            return 65
+
+    # 4. Levenshtein 整体编辑距离容错
+    dist = levenshtein_distance(keyword, name)
+    max_dist = 1 if len(keyword) <= 2 else 2
+    if dist <= max_dist:
+        return 40 - dist * 10
+
+    return 0
 
 
 @app.get("/api/nodes")
@@ -185,8 +217,11 @@ def list_nodes(
     for nid, info in graph.nodes.items():
         if node_type and info["type"] != node_type:
             continue
-        if keyword and not _fuzzy_match(info["name"], keyword):
-            continue
+        match_score = 0
+        if keyword:
+            match_score = _fuzzy_score(info["name"], keyword)
+            if match_score == 0:
+                continue
         s = scores.get(nid, {"hotness": 0, "rating": 0, "composite": 0})
         results.append({
             "id": nid,
@@ -197,10 +232,13 @@ def list_nodes(
             "hotness": s["hotness"],
             "rating": s["rating"],
             "composite": s["composite"],
+            "match_score": match_score,
         })
 
-    # 按指定字段排序
-    if sort_by == "hotness":
+    # 排序：有关键词时默认按匹配分数降序；否则按指定字段排序
+    if keyword and not sort_by:
+        results = quicksort(results, key_fn=lambda x: -x["match_score"])
+    elif sort_by == "hotness":
         results = quicksort(results, key_fn=lambda x: -x["hotness"])
     elif sort_by == "rating":
         results = quicksort(results, key_fn=lambda x: -x["rating"])
@@ -228,6 +266,34 @@ def get_node(node_id: int):
 
 # ==================== 寻路接口 ====================
 
+@app.get("/api/search_nodes")
+def api_search_nodes(
+    keyword: str = Query(...),
+    limit: int = Query(10),
+):
+    """
+    按名称搜索节点（用于路径规划选点）。
+    返回匹配的节点列表，按匹配度排序。
+    """
+    results = []
+    for nid, info in graph.nodes.items():
+        score = _fuzzy_score(info["name"], keyword)
+        if score > 0:
+            results.append({
+                "id": nid,
+                "name": info["name"],
+                "type": info["type"],
+                "lng": info["lng"],
+                "lat": info["lat"],
+                "match_score": score,
+            })
+
+    # 按匹配分数降序
+    results.sort(key=lambda x: -x["match_score"])
+    results = results[:limit]
+    return {"keyword": keyword, "count": len(results), "results": results}
+
+
 @app.post("/api/shortest_distance")
 def api_shortest_distance(req: RouteRequest):
     """Dijkstra 最短距离寻路"""
@@ -245,10 +311,25 @@ def api_shortest_distance(req: RouteRequest):
                 "lng": node["lng"],
                 "lat": node["lat"],
             })
+    # 生成分段详情
+    steps = []
+    for i in range(len(path) - 1):
+        a, b = path[i], path[i + 1]
+        for v, eid, edge_dist, crowd, vehicles in graph.adj.get(a, []):
+            if v == b:
+                steps.append({
+                    "from": graph.nodes[a]["name"] if a in graph.nodes else str(a),
+                    "to": graph.nodes[b]["name"] if b in graph.nodes else str(b),
+                    "distance": edge_dist,
+                    "crowd": crowd,
+                    "available_vehicles": vehicles,
+                })
+                break
     return {
         "distance_meters": dist,
         "node_count": len(path),
         "route": route,
+        "steps": steps,
     }
 
 
@@ -285,17 +366,21 @@ def api_shortest_time(req: TimeRouteRequest):
                 "distance": vc["distance"],
                 "crowd": vc["crowd"],
                 "chosen": vc["chosen_vehicle"],
+                "wait_time": vc.get("wait_time", 0),
+                "travel_time": vc.get("travel_time", vc["time_minutes"]),
                 "time_min": vc["time_minutes"],
             }
-            for vc in vehicle_choices[:10]  # 只返回前10段
+            for vc in vehicle_choices
         ],
     }
 
 
 @app.post("/api/multi_point")
 def api_multi_point(req: MultiPointRequest):
-    """TSP 多点规划"""
-    route_ids, total_dist, names = tsp_multi_point(graph, req.start_id, req.targets)
+    """TSP 多点规划（起点 → 途经点 → 终点）"""
+    route_ids, total_dist, names = tsp_multi_point(
+        graph, req.start_id, req.targets, end_id=req.end_id
+    )
     if not route_ids:
         return {"error": "无法规划可行路线"}
     route = []

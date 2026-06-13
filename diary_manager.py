@@ -17,7 +17,7 @@ import json
 import time
 import base64
 from text_search import BM25, chinese_tokenize
-from search_recommend import MinHeap, quicksort, kmp_search
+from search_recommend import MinHeap, quicksort, kmp_search, levenshtein_distance
 from huffman_compression import huffman_encode, huffman_decode
 
 
@@ -283,8 +283,9 @@ def search_diaries_by_destination(db_path, destination):
 
 def search_diaries_by_title(db_path, keyword):
     """
-    按标题精确查找（KMP 子串匹配）。
-    先用 SQL LIKE 粗筛，再用 KMP 精确匹配。
+    按标题模糊查找（三级匹配 + 自动降级）。
+    1. KMP 精确子串匹配
+    2. 无结果时自动降级为 Levenshtein 编辑距离容错
     返回: 日记列表
     """
     conn = sqlite3.connect(db_path)
@@ -298,11 +299,21 @@ def search_diaries_by_title(db_path, keyword):
     all_diaries = [dict(r) for r in cur.fetchall()]
     conn.close()
 
-    # KMP 精确匹配
+    # 第一级：KMP 精确匹配
     results = []
     for d in all_diaries:
         if kmp_search(d["title"], keyword):
+            d["match_score"] = 100
             results.append(d)
+
+    # 第二级：无精确匹配时，自动降级为 Levenshtein 容错
+    if not results:
+        for d in all_diaries:
+            dist = levenshtein_distance(keyword, d["title"])
+            if dist <= 2:
+                d["match_score"] = 60 - dist * 10
+                d["match_distance"] = dist
+                results.append(d)
 
     # 按浏览量降序排序（手写冒泡）
     n = len(results)

@@ -61,29 +61,59 @@
   <!-- 路径规划 -->
   <div class="section">
     <h3>路径规划</h3>
-    <label>起点 ID: <input type="number" id="start-id" placeholder="起点节点ID" /></label>
-    <label>终点 ID: <input type="number" id="end-id" placeholder="终点节点ID" /></label>
+    <label>起点:
+      <div class="search-select">
+        <input type="text" id="start-name" placeholder="输入地点名称搜索..." oninput="searchRouteNode('start')" />
+        <input type="hidden" id="start-id" />
+        <div id="start-dropdown" class="dropdown"></div>
+      </div>
+    </label>
+    <label>终点:
+      <div class="search-select">
+        <input type="text" id="end-name" placeholder="输入地点名称搜索..." oninput="searchRouteNode('end')" />
+        <input type="hidden" id="end-id" />
+        <div id="end-dropdown" class="dropdown"></div>
+      </div>
+    </label>
     <label>交通工具:
       <select id="vehicle">
         <option value="">自动选择最快</option>
         <option value="步行">仅步行</option>
         <option value="自行车">仅自行车</option>
         <option value="电瓶车">仅电瓶车</option>
+        <option value="公交">仅公交</option>
+        <option value="地铁">仅地铁</option>
+        <option value="出租车">仅出租车</option>
       </select>
     </label>
     <div class="btn-group">
       <button onclick="planDistance()">最短距离</button>
       <button onclick="planTime()">最短时间</button>
     </div>
-    <button onclick="planMultiPoint()" style="background:#9c27b0;color:#fff;margin-top:4px;">多点路径规划 (TSP)</button>
-    <label>多点目标 IDs (逗号分隔): <input type="text" id="multi-targets" placeholder="如: 10,25,38" /></label>
+    <!-- 途经点区域 -->
+    <div id="waypoints-wrap">
+      <div class="waypoints-header">
+        <span>途经点</span>
+        <button onclick="addWaypoint()" class="btn-add-waypoint">+</button>
+      </div>
+      <div id="waypoints-list"></div>
+    </div>
+    <div class="btn-group">
+      <button onclick="planMultiPoint()" style="background:#9c27b0;color:#fff;">多点路径规划 (TSP)</button>
+    </div>
     <div id="route-info" class="results"></div>
   </div>
 
   <!-- 附近查询 -->
   <div class="section">
     <h3>附近查询</h3>
-    <label>当前节点 ID: <input type="number" id="nearby-id" placeholder="节点ID" /></label>
+    <label>当前位置:
+      <div class="search-select">
+        <input type="text" id="nearby-name" placeholder="输入当前位置名称..." oninput="searchNearbyNode()" />
+        <input type="hidden" id="nearby-id" />
+        <div id="nearby-dropdown" class="dropdown"></div>
+      </div>
+    </label>
     <label>设施类型:
       <select id="nearby-type"></select>
     </label>

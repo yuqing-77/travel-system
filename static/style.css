@@ -448,3 +448,160 @@ body {
   background: #333;
   border-radius: 3px;
 }
+
+/* ======== 搜索下拉选点 ======== */
+
+.search-select {
+  position: relative;
+  width: 100%;
+}
+
+.search-select input[type="text"] {
+  width: 100%;
+  padding: 5px 8px;
+  background: #16213e;
+  border: 1px solid #333;
+  border-radius: 4px;
+  color: #e0e0e0;
+  font-size: 12px;
+}
+
+.search-select input[type="text"]:focus {
+  border-color: #4fc3f7;
+  outline: none;
+}
+
+.dropdown {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #16213e;
+  border: 1px solid #4fc3f7;
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  max-height: 180px;
+  overflow-y: auto;
+  z-index: 100;
+}
+
+.dropdown.show {
+  display: block;
+}
+
+.dropdown-item {
+  padding: 6px 8px;
+  font-size: 11px;
+  color: #ccc;
+  cursor: pointer;
+  border-bottom: 1px solid #222;
+  display: flex;
+  justify-content: space-between;
+}
+
+.dropdown-item:hover {
+  background: #0f3460;
+  color: #fff;
+}
+
+.dropdown-item .node-name {
+  flex: 1;
+}
+
+.dropdown-item .node-type {
+  color: #4fc3f7;
+  font-size: 10px;
+  margin-left: 6px;
+}
+
+.dropdown-item .node-id {
+  color: #666;
+  font-size: 10px;
+  margin-left: 6px;
+}
+
+/* ======== 途经点输入 ======== */
+
+#waypoints-wrap {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border: 1px dashed #333;
+  border-radius: 6px;
+  background: rgba(15, 52, 96, 0.3);
+}
+
+.waypoints-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.waypoints-header span {
+  font-size: 11px;
+  color: #aaa;
+}
+
+.btn-add-waypoint {
+  background: transparent;
+  color: #4fc3f7;
+  border: 1px solid #4fc3f7;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  font-size: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+  padding: 0;
+}
+
+.btn-add-waypoint:hover {
+  background: rgba(79, 195, 247, 0.15);
+}
+
+.waypoint-row {
+  margin-bottom: 4px;
+}
+
+.wp-label {
+  display: block;
+  font-size: 12px;
+  color: #aaa;
+  margin-bottom: 4px;
+}
+
+.wp-input-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wp-input-row .search-select {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+.wp-input-row .btn-remove-waypoint {
+  flex-shrink: 0;
+  background: transparent;
+  color: #f44336;
+  border: none;
+  width: 24px;
+  height: 24px;
+  font-size: 15px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.wp-input-row .btn-remove-waypoint:hover {
+  color: #ff6659;
+}

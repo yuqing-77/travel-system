@@ -126,6 +126,8 @@ async function initSelects() {
     "教学楼", "体育馆", "宿舍", "超市", "便利店",
     "餐厅", "咖啡馆", "洗手间", "酒店", "药店",
     "银行", "快递站", "洗衣店", "生活服务",
+    "娱乐", "甜品店", "景点", "运动场", "图书馆",
+    "医院", "公交站", "地铁站",
   ];
 
   for (const selId of ["search-type", "nearby-type", "top-type"]) {
@@ -204,6 +206,7 @@ async function searchNodes() {
     `;
     item.onclick = () => {
       document.getElementById("start-id").value = r.id;
+      document.getElementById("start-name").value = r.name;
       map.setView([r.lat, r.lng], 17);
       document.querySelectorAll(".result-item.highlight").forEach(el => el.classList.remove("highlight"));
       item.classList.add("highlight");
@@ -216,6 +219,162 @@ async function searchNodes() {
       .bindPopup(`<b>${r.name}</b><br>${r.type} | ID: ${r.id}`)
       .addTo(markerLayer);
   }
+}
+
+// ==================== 搜索选点（路径规划用） ====================
+
+let searchTimer = null;
+
+function searchRouteNode(which) {
+  const input = document.getElementById(`${which}-name`);
+  const dropdown = document.getElementById(`${which}-dropdown`);
+  const kw = input.value.trim();
+
+  if (searchTimer) clearTimeout(searchTimer);
+
+  if (!kw) {
+    dropdown.classList.remove("show");
+    return;
+  }
+
+  // 防抖：300ms 后才发请求
+  searchTimer = setTimeout(async () => {
+    const data = await apiGet(`/search_nodes?keyword=${encodeURIComponent(kw)}&limit=8`);
+    if (!data.results || data.results.length === 0) {
+      dropdown.innerHTML = '<div class="dropdown-item" style="color:#888;">未找到匹配地点</div>';
+      dropdown.classList.add("show");
+      return;
+    }
+
+    dropdown.innerHTML = "";
+    for (const r of data.results) {
+      const item = document.createElement("div");
+      item.className = "dropdown-item";
+      item.innerHTML = `
+        <span class="node-name">${r.name}</span>
+        <span class="node-type">[${r.type}]</span>
+      `;
+      item.onclick = (e) => {
+        e.stopPropagation();
+        selectRouteNode(which, r.id, r.name, r.lng, r.lat);
+      };
+      dropdown.appendChild(item);
+    }
+    dropdown.classList.add("show");
+  }, 300);
+}
+
+function selectRouteNode(which, id, name, lng, lat) {
+  document.getElementById(`${which}-id`).value = id;
+  document.getElementById(`${which}-name`).value = name;
+  document.getElementById(`${which}-dropdown`).classList.remove("show");
+
+  // 定位地图到选中地点
+  if (lng && lat) {
+    map.setView([lat, lng], 16);
+
+    // 添加标记
+    const icon = which === "start" ? MARKER_ICONS.start : which === "end" ? MARKER_ICONS.end : MARKER_ICONS.default;
+    if (which === "start") {
+      if (startMarker) map.removeLayer(startMarker);
+      startMarker = L.marker([lat, lng], { icon }).bindPopup(`<b>起点</b><br>${name}`).addTo(map);
+    } else if (which === "end") {
+      if (endMarker) map.removeLayer(endMarker);
+      endMarker = L.marker([lat, lng], { icon }).bindPopup(`<b>终点</b><br>${name}`).addTo(map);
+    }
+  }
+}
+
+// 点击其他地方关闭下拉框
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".search-select")) {
+    document.querySelectorAll(".dropdown").forEach(d => d.classList.remove("show"));
+  }
+});
+
+// ==================== 途经点管理 ====================
+
+const MAX_WAYPOINTS = 3;
+let waypointCount = 0;
+
+function addWaypoint() {
+  const list = document.getElementById("waypoints-list");
+  const current = list.querySelectorAll(".waypoint-row").length;
+  if (current >= MAX_WAYPOINTS) return;
+
+  waypointCount++;
+  const idx = waypointCount;
+
+  const row = document.createElement("div");
+  row.className = "waypoint-row";
+  row.id = `wp-row-${idx}`;
+  row.innerHTML = `
+    <label class="wp-label">途经${current + 1}:</label>
+    <div class="wp-input-row">
+      <div class="search-select">
+        <input type="text" id="wp-name-${idx}" placeholder="输入地点名称搜索..." oninput="searchWaypoint(${idx})" />
+        <input type="hidden" id="wp-id-${idx}" />
+        <div id="wp-dropdown-${idx}" class="dropdown"></div>
+      </div>
+      <button class="btn-remove-waypoint" onclick="removeWaypoint(${idx})">×</button>
+    </div>
+  `;
+  list.appendChild(row);
+}
+
+function removeWaypoint(idx) {
+  const row = document.getElementById(`wp-row-${idx}`);
+  if (row) row.remove();
+  reindexWaypoints();
+}
+
+function reindexWaypoints() {
+  const rows = document.querySelectorAll("#waypoints-list .waypoint-row");
+  rows.forEach((row, i) => {
+    const label = row.querySelector(".wp-label");
+    if (label) label.textContent = `途经${i + 1}:`;
+  });
+}
+
+function searchWaypoint(idx) {
+  const input = document.getElementById(`wp-name-${idx}`);
+  const dropdown = document.getElementById(`wp-dropdown-${idx}`);
+  const kw = input.value.trim();
+
+  if (searchTimer) clearTimeout(searchTimer);
+
+  if (!kw) {
+    dropdown.classList.remove("show");
+    return;
+  }
+
+  searchTimer = setTimeout(async () => {
+    const data = await apiGet(`/search_nodes?keyword=${encodeURIComponent(kw)}&limit=8`);
+    if (!data.results || data.results.length === 0) {
+      dropdown.innerHTML = '<div class="dropdown-item" style="color:#888;">未找到匹配地点</div>';
+      dropdown.classList.add("show");
+      return;
+    }
+
+    dropdown.innerHTML = "";
+    for (const r of data.results) {
+      const item = document.createElement("div");
+      item.className = "dropdown-item";
+      item.innerHTML = `
+        <span class="node-name">${r.name}</span>
+        <span class="node-type">[${r.type}]</span>
+      `;
+      item.onclick = (e) => {
+        e.stopPropagation();
+        document.getElementById(`wp-id-${idx}`).value = r.id;
+        document.getElementById(`wp-name-${idx}`).value = r.name;
+        dropdown.classList.remove("show");
+        if (r.lng && r.lat) map.setView([r.lat, r.lng], 16);
+      };
+      dropdown.appendChild(item);
+    }
+    dropdown.classList.add("show");
+  }, 300);
 }
 
 // ==================== 路径规划 ====================
@@ -267,11 +426,16 @@ function drawRoute(routeData, infoDivId) {
   }
   infoHtml += `<div>途径 ${routeData.node_count} 个节点</div>`;
 
-  if (routeData.vehicle_details) {
-    infoHtml += '<div style="margin-top:4px;font-size:10px;">前几段:</div>';
-    for (const vd of routeData.vehicle_details.slice(0, 3)) {
-      infoHtml += `<div style="font-size:10px;color:#aaa;">${vd.from.slice(0,12)} → ${vd.to.slice(0,12)} | ${vd.chosen} | ${vd.time_min}min</div>`;
+  if (routeData.vehicle_details && routeData.vehicle_details.length > 0) {
+    infoHtml += `<div style="margin-top:6px;font-size:11px;font-weight:bold;">完整路径 (${routeData.vehicle_details.length} 段):</div>`;
+    infoHtml += '<div style="max-height:250px;overflow-y:auto;font-size:10px;">';
+    for (let i = 0; i < routeData.vehicle_details.length; i++) {
+      const vd = routeData.vehicle_details[i];
+      const waitStr = vd.wait_time > 0 ? ` ⏱等${vd.wait_time}分钟` : '';
+      const vehicleIcon = vd.chosen === '公交' ? '🚌' : vd.chosen === '地铁' ? '🚇' : vd.chosen === '出租车' ? '🚕' : vd.chosen === '电瓶车' ? '🛵' : vd.chosen === '自行车' ? '🚲' : '🚶';
+      infoHtml += `<div style="color:#aaa;border-bottom:1px solid #333;padding:2px 0;">${i+1}. ${vd.from.slice(0,14)} → ${vd.to.slice(0,14)}<br>${vehicleIcon} ${vd.chosen} | ${vd.distance.toFixed(0)}m | ${vd.time_min}分钟${waitStr}</div>`;
     }
+    infoHtml += '</div>';
   }
 
   document.getElementById(infoDivId).innerHTML = infoHtml;
@@ -281,7 +445,7 @@ async function planDistance() {
   const startId = parseInt(document.getElementById("start-id").value);
   const endId = parseInt(document.getElementById("end-id").value);
   if (!startId || !endId) {
-    document.getElementById("route-info").innerHTML = '<div class="result-item" style="color:#f44336;">请输入起点和终点 ID</div>';
+    document.getElementById("route-info").innerHTML = '<div class="result-item" style="color:#f44336;">请先搜索选择起点和终点</div>';
     return;
   }
   document.getElementById("route-info").innerHTML = "查询中...";
@@ -294,7 +458,7 @@ async function planTime() {
   const endId = parseInt(document.getElementById("end-id").value);
   const vehicle = document.getElementById("vehicle").value;
   if (!startId || !endId) {
-    document.getElementById("route-info").innerHTML = '<div class="result-item" style="color:#f44336;">请输入起点和终点 ID</div>';
+    document.getElementById("route-info").innerHTML = '<div class="result-item" style="color:#f44336;">请先搜索选择起点和终点</div>';
     return;
   }
   document.getElementById("route-info").innerHTML = "查询中...";
@@ -306,31 +470,132 @@ async function planTime() {
 
 async function planMultiPoint() {
   const startId = parseInt(document.getElementById("start-id").value);
-  const targetsStr = document.getElementById("multi-targets").value.trim();
+  const endId = parseInt(document.getElementById("end-id").value);
   const infoDiv = document.getElementById("route-info");
 
-  if (!startId || !targetsStr) {
-    infoDiv.innerHTML = '<div class="result-item" style="color:#f44336;">请输入起点ID和目标点IDs</div>';
+  if (!startId) {
+    infoDiv.innerHTML = '<div class="result-item" style="color:#f44336;">请先搜索选择起点</div>';
+    return;
+  }
+  if (!endId) {
+    infoDiv.innerHTML = '<div class="result-item" style="color:#f44336;">请先搜索选择终点</div>';
     return;
   }
 
-  const targets = targetsStr.split(",").map(s => parseInt(s.trim())).filter(n => !isNaN(n));
-  if (targets.length < 1) {
-    infoDiv.innerHTML = '<div class="result-item" style="color:#f44336;">请至少输入一个目标点</div>';
-    return;
+  // 从途经点收集目标
+  const targets = [];
+  const rows = document.querySelectorAll("#waypoints-list .waypoint-row");
+  for (const row of rows) {
+    const hiddenInput = row.querySelector("input[type='hidden']");
+    const id = parseInt(hiddenInput.value);
+    if (id) targets.push(id);
   }
 
   infoDiv.innerHTML = "规划中...";
-  const data = await apiPost("/multi_point", { start_id: startId, targets });
-  drawRoute(data, "route-info");
+  const data = await apiPost("/multi_point", { start_id: startId, end_id: endId, targets });
 
-  if (data.route) {
-    const names = data.route.filter((_, i) => {
-      // 只显示关键节点（起点、目标点、终点）
-      return i === 0 || i === data.route.length - 1 || targets.includes(data.route[i].id);
-    }).map(p => p.name.slice(0, 15));
-    infoDiv.innerHTML += `<div style="margin-top:4px;font-size:10px;color:#aaa;">访问顺序: ${names.join(" → ")}</div>`;
+  if (!data.route || data.error) {
+    infoDiv.innerHTML = `<div class="result-item" style="color:#f44336;">${data.error || "规划失败"}</div>`;
+    return;
   }
+
+  // 画路径线条
+  clearRoute();
+  markerLayer.clearLayers();
+  const coords = data.route.map(p => [p.lat, p.lng]);
+  routeLayer = L.polyline(coords, { color: "#9c27b0", weight: 4, opacity: 0.8 }).addTo(map);
+  map.fitBounds(coords, { padding: [50, 50] });
+
+  // 找出关键节点在路径中的顺序（起点、途经点、终点）
+  const waypointIdSet = new Set(targets);
+  const keyNodes = [];
+  for (const node of data.route) {
+    if (node.id === startId || node.id === endId || waypointIdSet.has(node.id)) {
+      if (keyNodes.length === 0 || keyNodes[keyNodes.length - 1].id !== node.id) {
+        keyNodes.push(node);
+      }
+    }
+  }
+
+  // 地图上标记关键节点
+  const colors = ["#4caf50", "#2196f3", "#ff9800", "#9c27b0", "#f44336"];
+  for (let i = 0; i < keyNodes.length; i++) {
+    const wp = keyNodes[i];
+    const isStart = (i === 0);
+    const isEnd = (i === keyNodes.length - 1);
+    const color = isStart ? "#4caf50" : isEnd ? "#f44336" : colors[(i - 1) % (colors.length - 2) + 1];
+    const label = isStart ? "S" : isEnd ? "E" : `${i}`;
+    const icon = L.divIcon({
+      className: "custom-marker",
+      html: `<div style="background:${color};width:20px;height:20px;border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold;color:#fff;box-shadow:0 0 6px ${color};">${label}</div>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
+    });
+    const popupLabel = isStart ? "起点" : isEnd ? "终点" : `途经点${i}`;
+    L.marker([wp.lat, wp.lng], { icon })
+      .bindPopup(`<b>${popupLabel}</b><br>${wp.name}`)
+      .addTo(markerLayer);
+  }
+
+  // 显示访问顺序
+  let html = `<div style="font-size:12px;font-weight:bold;color:#9c27b0;">多点路径规划</div>`;
+  html += `<div style="font-size:11px;color:#888;margin:4px 0;">总距离: ${data.distance_meters?.toFixed(0) || "?"}m | 途经 ${data.node_count} 个节点</div>`;
+  html += `<div style="margin-top:6px;font-size:11px;">`;
+  for (let i = 0; i < keyNodes.length; i++) {
+    const wp = keyNodes[i];
+    const isStart = (i === 0);
+    const isEnd = (i === keyNodes.length - 1);
+    const color = isStart ? "#4caf50" : isEnd ? "#f44336" : "#2196f3";
+    const tag = isStart ? "S 起点" : isEnd ? "E 终点" : `${i} 途经`;
+    const arrow = i < keyNodes.length - 1 ? " →" : "";
+    html += `<div style="padding:2px 0;color:${color};">${tag}: ${wp.name}${arrow}</div>`;
+  }
+  html += `</div>`;
+  infoDiv.innerHTML = html;
+}
+
+// ==================== 附近查询搜索选点 ====================
+
+function searchNearbyNode() {
+  const input = document.getElementById("nearby-name");
+  const dropdown = document.getElementById("nearby-dropdown");
+  const kw = input.value.trim();
+
+  if (searchTimer) clearTimeout(searchTimer);
+
+  if (!kw) {
+    dropdown.classList.remove("show");
+    return;
+  }
+
+  searchTimer = setTimeout(async () => {
+    const data = await apiGet(`/search_nodes?keyword=${encodeURIComponent(kw)}&limit=8`);
+    if (!data.results || data.results.length === 0) {
+      dropdown.innerHTML = '<div class="dropdown-item" style="color:#888;">未找到匹配地点</div>';
+      dropdown.classList.add("show");
+      return;
+    }
+
+    dropdown.innerHTML = "";
+    for (const r of data.results) {
+      const item = document.createElement("div");
+      item.className = "dropdown-item";
+      item.innerHTML = `
+        <span class="node-name">${r.name}</span>
+        <span class="node-type">[${r.type}]</span>
+        <span class="node-id">ID:${r.id}</span>
+      `;
+      item.onclick = (e) => {
+        e.stopPropagation();
+        document.getElementById("nearby-id").value = r.id;
+        document.getElementById("nearby-name").value = r.name;
+        dropdown.classList.remove("show");
+        if (r.lng && r.lat) map.setView([r.lat, r.lng], 16);
+      };
+      dropdown.appendChild(item);
+    }
+    dropdown.classList.add("show");
+  }, 300);
 }
 
 // ==================== 附近查询 ====================
@@ -370,6 +635,7 @@ async function searchNearby() {
     `;
     item.onclick = () => {
       document.getElementById("end-id").value = r.id;
+      document.getElementById("end-name").value = r.name;
       map.setView([r.lat, r.lng], 17);
     };
     div.appendChild(item);
@@ -905,6 +1171,8 @@ async function planIndoorRoute() {
 document.addEventListener("DOMContentLoaded", () => {
   initSelects();
   loadDiaries();
+  addWaypoint();
+  addWaypoint();
 
   // 回车搜索
   document.getElementById("search-kw").addEventListener("keydown", (e) => {

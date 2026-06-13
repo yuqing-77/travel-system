@@ -123,9 +123,9 @@ def food_nearby(db_path, graph, node_id, limit=10):
 
 def food_fuzzy_search(db_path, keyword, method="kmp", max_results=20):
     """
-    美食模糊搜索。
+    美食模糊搜索（三级匹配 + 自动降级）。
     搜索范围：美食名称、菜系、餐厅名称。
-    - method='kmp': KMP 子串匹配
+    - method='kmp': 先 KMP 子串匹配，无结果时自动降级为 Levenshtein 容错
     - method='levenshtein': 编辑距离
     返回: [(food_id, name, cuisine, price, venue_name, match_field), ...]
     """
@@ -143,6 +143,7 @@ def food_fuzzy_search(db_path, keyword, method="kmp", max_results=20):
     results = []
 
     if method == "kmp":
+        # 第一级：KMP 精确子串匹配
         for f in all_foods:
             match_field = None
             if kmp_search(f["name"], keyword):
@@ -153,17 +154,37 @@ def food_fuzzy_search(db_path, keyword, method="kmp", max_results=20):
                 match_field = "venue"
             if match_field:
                 f["match_field"] = match_field
+                f["match_score"] = 100
                 results.append(f)
-        # 按名称长度升序（名字越短越精确）
+
+        # 第二级：无精确匹配时，自动降级为 Levenshtein 容错
+        if not results:
+            for f in all_foods:
+                d_name = levenshtein_distance(keyword, f["name"])
+                d_cuisine = levenshtein_distance(keyword, f["cuisine"])
+                d_venue = levenshtein_distance(keyword, f["venue_name"])
+                min_dist = min(d_name, d_cuisine, d_venue)
+                # 容忍编辑距离 ≤ 2
+                if min_dist <= 2:
+                    if min_dist == d_name:
+                        f["match_field"] = "name"
+                    elif min_dist == d_cuisine:
+                        f["match_field"] = "cuisine"
+                    else:
+                        f["match_field"] = "venue"
+                    f["match_distance"] = min_dist
+                    f["match_score"] = 60 - min_dist * 10
+                    results.append(f)
+
+        # 排序：精确匹配按名称长度升序，容错匹配按编辑距离升序
         n = len(results)
         for i in range(n):
             for j in range(0, n - i - 1):
-                if len(results[j]["name"]) > len(results[j + 1]["name"]):
+                if results[j].get("match_distance", 0) > results[j + 1].get("match_distance", 0):
                     results[j], results[j + 1] = results[j + 1], results[j]
 
     elif method == "levenshtein":
         for f in all_foods:
-            # 分别计算与名称、菜系、餐厅名的编辑距离
             d_name = levenshtein_distance(keyword, f["name"])
             d_cuisine = levenshtein_distance(keyword, f["cuisine"])
             d_venue = levenshtein_distance(keyword, f["venue_name"])
